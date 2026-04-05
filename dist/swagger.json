@@ -1,0 +1,343 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Zorvyn Finance API",
+        "version": "1.0.0",
+        "description": "Finance Data Processing and Access Control Backend for Zorvyn Internship Assignment."
+    },
+    "servers": [
+        {
+            "url": "http://localhost:3000/api",
+            "description": "Local Development Server"
+        }
+    ],
+    "tags": [
+        { "name": "Authentication" },
+        { "name": "Users" },
+        { "name": "Records" },
+        { "name": "Dashboard" }
+    ],
+    "components": {
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            }
+        },
+        "schemas": {
+            "AuthRequest": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                    "email": { "type": "string", "format": "email" },
+                    "password": { "type": "string", "minLength": 6 }
+                }
+            },
+            "RegisterRequest": {
+                "allOf": [
+                    { "$ref": "#/components/schemas/AuthRequest" },
+                    {
+                        "type": "object",
+                        "required": ["name"],
+                        "properties": {
+                            "name": { "type": "string", "minLength": 2 }
+                        }
+                    }
+                ]
+            },
+            "RecordRequest": {
+                "type": "object",
+                "required": ["amount", "type", "category", "date"],
+                "properties": {
+                    "amount": { "type": "number", "minimum": 0.01, "example": 1500.5 },
+                    "type": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+                    "category": { "type": "string", "example": "Salary" },
+                    "date": { "type": "string", "format": "date-time", "example": "2026-04-03T10:00:00Z" },
+                    "notes": { "type": "string", "example": "Monthly salary" }
+                }
+            },
+            "RoleUpdateRequest": {
+                "type": "object",
+                "required": ["role"],
+                "properties": {
+                    "role": {
+                        "type": "string",
+                        "enum": ["VIEWER", "ANALYST", "ADMIN"]
+                    }
+                }
+            },
+            "StatusUpdateRequest": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["ACTIVE", "INACTIVE"]
+                    }
+                }
+            }
+        }
+    },
+    "security": [
+        {
+            "bearerAuth": []
+        }
+    ],
+    "paths": {
+        "/auth/register": {
+            "post": {
+                "summary": "Register a user",
+                "description": "First registered user is auto-assigned ADMIN role for system bootstrap.",
+                "tags": ["Authentication"],
+                "security": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": { "description": "User registered" },
+                    "400": { "description": "Validation or duplicate email error" }
+                }
+            }
+        },
+        "/auth/login": {
+            "post": {
+                "summary": "Login",
+                "tags": ["Authentication"],
+                "security": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/AuthRequest" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": { "description": "Login successful" },
+                    "401": { "description": "Invalid credentials" },
+                    "403": { "description": "Account inactive" }
+                }
+            }
+        },
+        "/users": {
+            "get": {
+                "summary": "List users",
+                "tags": ["Users"],
+                "description": "ADMIN only",
+                "responses": {
+                    "200": { "description": "Users fetched" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" }
+                }
+            }
+        },
+        "/users/{id}/role": {
+            "patch": {
+                "summary": "Update user role",
+                "tags": ["Users"],
+                "description": "ADMIN only",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RoleUpdateRequest" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": { "description": "Role updated" },
+                    "400": { "description": "Validation or update error" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" }
+                }
+            }
+        },
+        "/users/{id}/status": {
+            "patch": {
+                "summary": "Update user status",
+                "tags": ["Users"],
+                "description": "ADMIN only",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/StatusUpdateRequest" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": { "description": "Status updated" },
+                    "400": { "description": "Validation or update error" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" }
+                }
+            }
+        },
+        "/records": {
+            "get": {
+                "summary": "List records",
+                "tags": ["Records"],
+                "description": "ADMIN and ANALYST",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "type",
+                        "schema": { "type": "string", "enum": ["INCOME", "EXPENSE"] }
+                    },
+                    {
+                        "in": "query",
+                        "name": "category",
+                        "schema": { "type": "string" }
+                    },
+                    {
+                        "in": "query",
+                        "name": "startDate",
+                        "schema": { "type": "string", "format": "date-time" }
+                    },
+                    {
+                        "in": "query",
+                        "name": "endDate",
+                        "schema": { "type": "string", "format": "date-time" }
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": { "type": "integer", "minimum": 1 }
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+                    }
+                ],
+                "responses": {
+                    "200": { "description": "Records fetched" },
+                    "400": { "description": "Validation error" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" }
+                }
+            },
+            "post": {
+                "summary": "Create record",
+                "tags": ["Records"],
+                "description": "ADMIN only",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RecordRequest" }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": { "description": "Record created" },
+                    "400": { "description": "Validation error" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" }
+                }
+            }
+        },
+        "/records/{id}": {
+            "get": {
+                "summary": "Get record by ID",
+                "tags": ["Records"],
+                "description": "ADMIN and ANALYST",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": {
+                    "200": { "description": "Record fetched" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" },
+                    "404": { "description": "Record not found" }
+                }
+            },
+            "put": {
+                "summary": "Update record",
+                "tags": ["Records"],
+                "description": "ADMIN only",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RecordRequest" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": { "description": "Record updated" },
+                    "400": { "description": "Validation error" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" },
+                    "404": { "description": "Record not found" }
+                }
+            },
+            "delete": {
+                "summary": "Delete record",
+                "tags": ["Records"],
+                "description": "ADMIN only",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": {
+                    "204": { "description": "Record deleted" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" },
+                    "404": { "description": "Record not found" }
+                }
+            }
+        },
+        "/dashboard/summary": {
+            "get": {
+                "summary": "Dashboard summary",
+                "tags": ["Dashboard"],
+                "description": "Accessible to VIEWER, ANALYST and ADMIN. Returns totals, category breakdowns, recent activity and monthly trends.",
+                "responses": {
+                    "200": { "description": "Summary fetched" },
+                    "401": { "description": "Unauthorized" },
+                    "403": { "description": "Forbidden" }
+                }
+            }
+        }
+    }
+}
